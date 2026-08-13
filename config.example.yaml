@@ -1,0 +1,63 @@
+server:
+  listen_addr: ":8080"
+  admin_addr: ":8081"
+  read_timeout: 10s
+  write_timeout: 10s
+  shutdown_timeout: 15s
+  reload:
+    enabled: true
+    interval: 2s
+    file_path: "config.example.yaml"
+
+retry_budget:
+  max_retry_ratio: 0.20 # Max 20% of traffic can be retries
+
+pools:
+  - name: "api_service"
+    strategy: "ewma" # Least-latency EWMA strategy
+    circuit_breaker:
+      enabled: true
+      cooldown: 5s
+      min_requests: 10
+      failure_rate_threshold: 0.50
+      latency_stddev_multiplier: 2.5
+    health_check:
+      enabled: true
+      interval: 5s
+      timeout: 2s
+      path: "/health"
+      healthy_threshold: 2
+      unhealthy_threshold: 3
+    backends:
+      - url: "http://127.0.0.1:9001"
+        weight: 1
+      - url: "http://127.0.0.1:9002"
+        weight: 1
+
+  - name: "web_service"
+    strategy: "p2c" # Power-of-two-choices strategy
+    circuit_breaker:
+      enabled: true
+      cooldown: 5s
+      min_requests: 5
+      failure_rate_threshold: 0.40
+      latency_stddev_multiplier: 2.0
+    health_check:
+      enabled: true
+      interval: 5s
+      timeout: 2s
+      path: "/health"
+      healthy_threshold: 1
+      unhealthy_threshold: 2
+    backends:
+      - url: "http://127.0.0.1:9003"
+        weight: 1
+
+routes:
+  - host: ""
+    path_prefix: "/api"
+    pool: "api_service"
+
+  - host: ""
+    path_prefix: "/"
+    pool: "web_service"
